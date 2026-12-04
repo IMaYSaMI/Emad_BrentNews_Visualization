@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brent Crude All-Time News & Multi-Horizon Explorer</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #38bdf8;
+      --highlight: #facc15;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 48px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.4rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .stats strong { color: var(--text); }
+    .table-box {
+      max-height: 230px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+    th, td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-2);
+      z-index: 1;
+    }
+    tr.ev-row { cursor: pointer; }
+    tr.ev-row:hover { background: rgba(56, 189, 248, 0.12); }
+    tr.ev-row.active { background: rgba(250, 204, 21, 0.18); }
+    .headline-box {
+      background: var(--panel-2);
+      border-left: 4px solid var(--highlight);
+      padding: 12px 14px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+    .metric .k { font-size: 0.75rem; color: var(--muted); }
+    .metric .v { font-size: 1.05rem; font-weight: 600; margin-top: 2px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+    .chart-div { width: 100%; height: 450px; }
+    #topChart { height: 480px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Brent Crude Oil — All-Time History & News Spike Explorer</h1>
+  <div class="sub">
+    Top chart shows all-time Brent prices and all news; matching filtered news is highlighted. Click any highlighted point or table row to inspect ±1h, ±2h, ±4h, and ±24h.
+  </div>
+
+  <!-- 1. ALL-TIME TOP CHART WITH HIGHLIGHTED FILTERED NEWS -->
+  <div class="card">
+    <div id="topChart"></div>
+  </div>
+
+  <!-- 2. NEWS FILTERS -->
+  <div class="card">
+    <div class="filters">
+      <div>
+        <label for="fSplit">Dataset Split</label>
+        <select id="fSplit">
+          <option value="all">All Events</option>
+          <option value="train">Train (&lt; 2026-04-07)</option>
+          <option value="test">Test (&ge; 2026-04-07)</option>
+        </select>
+      </div>
+      <div>
+        <label for="fChannel">Channel</label>
+        <select id="fChannel"><option value="all">All Channels</option></select>
+      </div>
+      <div>
+        <label for="fMinIgn">Min Ignition (×)</label>
+        <input id="fMinIgn" type="number" step="0.25" min="0" value="0" />
+      </div>
+      <div>
+        <label for="fMinExc1h">Min 1h Excursion (%)</label>
+        <input id="fMinExc1h" type="number" step="0.25" min="0" value="0" />
+      </div>
+      <div>
+        <label for="fKeyword">Keyword Filter</label>
+        <input id="fKeyword" type="text" placeholder="e.g. Iran, OPEC, pipeline" />
+      </div>
+      <div>
+        <label for="fRes">Top Price Resolution</label>
+        <select id="fRes">
+          <option value="bars_4h">4h Bars (All History)</option>
+          <option value="bars_1h">1h Bars (Higher Detail)</option>
+        </select>
+      </div>
+    </div>
+    <div class="stats" id="filterStats"></div>
+  </div>
+
+  <!-- 3. FILTERED NEWS TABLE -->
+  <div class="card">
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>Time (UTC)</th>
+            <th>Channel</th>
+            <th>Price</th>
+            <th>Ign</th>
+            <th>1h Exc</th>
+            <th>4h Exc</th>
+            <th>Headline</th>
+          </tr>
+        </thead>
+        <tbody id="newsTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4. SELECTED EVENT + ±1h / ±2h / ±4h / ±24h CHARTS + WINDOW HEADLINES -->
+  <div class="card" id="detailCard">
+    <div class="headline-box" id="selectedHeadline">Loading events...</div>
+    <div class="metrics-grid" id="selectedMetrics"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-h="1h">±1h (1m)</button>
+      <button class="tab-btn" data-h="2h">±2h (1m)</button>
+      <button class="tab-btn" data-h="4h">±4h (5m)</button>
+      <button class="tab-btn" data-h="24h">±24h (15m)</button>
+    </div>
+
+    <div id="horizonChart" class="chart-div"></div>
+
+    <h3 style="margin: 14px 0 8px; font-size: 1rem;">Headlines Inside Active Window</h3>
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>Pin</th>
+            <th>Offset</th>
+            <th>Time (UTC)</th>
+            <th>Channel</th>
+            <th>Ign</th>
+            <th>1h Exc</th>
+            <th>Headline</th>
+          </tr>
+        </thead>
+        <tbody id="windowTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let PRICEDATA = null;
+let EVENTS = [];
+let WINDOWS = {};
+let filteredIds = new Set();
+let activeEventId = null;
+let activeHorizon = "1h";
+
+function escHtml(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getFilteredEvents() {
+  const split = document.getElementById("fSplit").value;
+  const ch = document.getElementById("fChannel").value;
+  const minIgn = parseFloat(document.getElementById("fMinIgn").value) || 0;
+  const minExc = parseFloat(document.getElementById("fMinExc1h").value) || 0;
+  const kw = document.getElementById("fKeyword").value.trim().toLowerCase();
+
+  return EVENTS.filter(ev => {
+    if (split !== "all" && ev.split !== split) return false;
+    if (ch !== "all" && ev.channel !== ch) return false;
+    if ((ev.ign ?? -1) < minIgn) return false;
+    if ((ev.exc_1h ?? -1) < minExc) return false;
+    if (kw && !ev.text.toLowerCase().includes(kw) && !ev.channel.toLowerCase().includes(kw)) return false;
+    return true;
+  });
+}
+
+function renderTopChart(filteredList) {
+  const resKey = document.getElementById("fRes").value;
+  const bars = PRICEDATA[resKey] || [];
+  filteredIds = new Set(filteredList.map(e => e.id));
+  const nonFiltered = EVENTS.filter(e => !filteredIds.has(e.id));
+
+  const priceTrace = {
+    x: bars.map(b => b.t),
+    y: bars.map(b => b.c),
+    type: "scatter",
+    mode: "lines",
+    name: "Brent Close",
+    line: { color: "#64748b", width: 1.5 },
+    hovertemplate: "%{x} UTC<br>Brent: $%{y:.2f}<extra></extra>"
+  };
+
+  const bgNewsTrace = {
+    x: nonFiltered.map(e => e.ts),
+    y: nonFiltered.map(e => e.price),
+    customdata: nonFiltered.map(e => e.id),
+    text: nonFiltered.map(e => `[${e.channel}] ${e.text}`),
+    type: "scatter",
+    mode: "markers",
+    name: `Other News (${nonFiltered.length})`,
+    opacity: 0.25,
+    marker: { color: "#94a3b8", size: 6 },
+    hovertemplate: "<b>%{x} UTC</b><br>$%{y:.2f}<br>%{text}<extra></extra>"
+  };
+
+  const hlNewsTrace = {
+    x: filteredList.map(e => e.ts),
+    y: filteredList.map(e => e.price),
+    customdata: filteredList.map(e => e.id),
+    text: filteredList.map(e => `[${e.channel}] Ign:${e.ign ?? "-"}× | 1h:${e.exc_1h ?? "-"}% — ${e.text}`),
+    type: "scatter",
+    mode: "markers",
+    name: `Filtered / Highlighted (${filteredList.length})`,
+    marker: {
+      color: "#facc15",
+      size: 10,
+      symbol: "diamond",
+      line: { color: "#0f172a", width: 1.2 }
+    },
+    hovertemplate: "<b>HIGHLIGHTED · %{x} UTC</b><br>$%{y:.2f}<br>%{text}<extra></extra>"
+  };
+
+  const traces = [priceTrace, bgNewsTrace, hlNewsTrace];
+  const activeEv = EVENTS.find(e => e.id === activeEventId);
+  if (activeEv) {
+    traces.push({
+      x: [activeEv.ts],
+      y: [activeEv.price],
+      type: "scatter",
+      mode: "markers",
+      name: "Selected Event",
+      marker: { color: "#ef4444", size: 16, symbol: "star", line: { color: "#ffffff", width: 1.2 } },
+      hoverinfo: "skip"
+    });
+  }
+
+  Plotly.newPlot("topChart", traces, {
+    paper_bgcolor: "rgba(0,0,0,0)",
+    plot_bgcolor: "#0b1220",
+    font: { color: "#f8fafc" },
+    margin: { l: 55, r: 20, t: 30, b: 40 },
+    xaxis: { gridcolor: "#1e293b" },
+    yaxis: { title: "Brent (USD)", gridcolor: "#1e293b" },
+    legend: { orientation: "h", y: 1.08 }
+  }, { responsive: true }).then(gd => {
+    gd.on("plotly_click", evData => {
+      const pt = evData.points && evData.points[0];
+      if (pt && typeof pt.customdata === "number") {
+        selectEvent(pt.customdata);
+      }
+    });
+  });
+}
+
+function renderTable(filteredList) {
+  const tbody = document.getElementById("newsTbody");
+  const slice = filteredList.slice().reverse().slice(0, 300);
+  tbody.innerHTML = slice.map(ev => `
+    <tr class="ev-row ${ev.id === activeEventId ? "active" : ""}" data-id="${ev.id}">
+      <td>${escHtml(ev.ts.replace("T", " "))}</td>
+      <td>${escHtml(ev.channel)}</td>
+      <td>$${Number(ev.price).toFixed(2)}</td>
+      <td>${ev.ign != null ? ev.ign.toFixed(2) + "×" : "-"}</td>
+      <td>${ev.exc_1h != null ? ev.exc_1h.toFixed(2) + "%" : "-"}</td>
+      <td>${ev.exc_4h != null ? ev.exc_4h.toFixed(2) + "%" : "-"}</td>
+      <td>${escHtml(ev.text)}</td>
+    </tr>
+  `).join("");
+
+  tbody.querySelectorAll("tr.ev-row").forEach(tr => {
+    tr.addEventListener("click", () => selectEvent(Number(tr.dataset.id)));
+  });
+}
+
+function renderHorizonView() {
+  const ev = EVENTS.find(e => e.id === activeEventId);
+  if (!ev) return;
+
+  document.getElementById("selectedHeadline").innerHTML =
+    `<strong>★ ${escHtml(ev.ts.replace("T", " "))} UTC</strong> · <code>${escHtml(ev.channel)}</code> · Brent <strong>$${Number(ev.price).toFixed(2)}</strong><br><br>${escHtml(ev.text)}`;
+
+  const metrics = [
+    ["0→5m Move", ev.r05 != null ? ev.r05.toFixed(2) + "%" : "-"],
+    ["Ignition Ratio", ev.ign != null ? ev.ign.toFixed(2) + "×" : "-"],
+    ["Future 1h Exc", ev.exc_1h != null ? ev.exc_1h.toFixed(2) + "%" : "-"],
+    ["Future 4h Exc", ev.exc_4h != null ? ev.exc_4h.toFixed(2) + "%" : "-"],
+    ["Future 24h Exc", ev.exc_24h != null ? ev.exc_24h.toFixed(2) + "%" : "-"],
+    ["1h Med (24h/14d)", `${ev.med_1h_24h ?? "-"}% / ${ev.med_1h_14d ?? "-"}%`]
+  ];
+  document.getElementById("selectedMetrics").innerHTML = metrics.map(([k, v]) => `
+    <div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>
+  `).join("");
+
+  const hours = parseInt(activeHorizon, 10);
+  const evTime = new Date(ev.ts + "Z").getTime();
+  const halfMs = hours * 3600 * 1000;
+  const bars = ((WINDOWS[String(ev.id)] || {})[activeHorizon]) || [];
+
+  const winNews = EVENTS.filter(other => {
+    const t = new Date(other.ts + "Z").getTime();
+    return t >= evTime - halfMs && t <= evTime + halfMs;
+  });
+
+  const candleTrace = {
+    x: bars.map(b => b.t),
+    open: bars.map(b => b.o),
+    high: bars.map(b => b.h),
+    low: bars.map(b => b.l),
+    close: bars.map(b => b.c),
+    type: "candlestick",
+    name: `Brent (${activeHorizon})`
+  };
+
+  let idxNum = 1;
+  const pins = winNews.map(n => {
+    const isMain = n.id === ev.id;
+    const pin = isMain ? "★" : `#${idxNum++}`;
+    const diffMin = Math.round((new Date(n.ts + "Z").getTime() - evTime) / 60000);
+    const offset = (diffMin >= 0 ? "+" : "") + diffMin + "m";
+    return { ...n, pin, offset, isMain };
+  });
+
+  const otherPins = pins.filter(p => !p.isMain);
+  const mainPin = pins.filter(p => p.isMain);
+
+  const traces = [
+    candleTrace,
+    {
+      x: otherPins.map(p => p.ts),
+      y: otherPins.map(p => p.price),
+      text: otherPins.map(p => `${p.pin} ${p.text.slice(0, 32)}`),
+      customdata: otherPins,
+      type: "scatter",
+      mode: "markers+text",
+      textposition: "top center",
+      name: `Window News (${otherPins.length})`,
+      marker: { color: "#38bdf8", size: 9, line: { color: "#fff", width: 1 } },
+      hovertemplate: "<b>%{customdata.pin} (%{customdata.offset}) · %{x}</b><br>%{customdata.text}<extra></extra>"
+    },
+    {
+      x: mainPin.map(p => p.ts),
+      y: mainPin.map(p => p.price),
+      text: mainPin.map(p => `★ ${p.text.slice(0, 32)}`),
+      customdata: mainPin,
+      type: "scatter",
+      mode: "markers+text",
+      textposition: "top center",
+      name: "Selected Event",
+      marker: { color: "#facc15", size: 15, symbol: "star", line: { color: "#000", width: 1 } },
+      hovertemplate: "<b>★ Selected (0m) · %{x}</b><br>%{customdata.text}<extra></extra>"
+    }
+  ];
+
+  Plotly.newPlot("horizonChart", traces, {
+    paper_bgcolor: "rgba(0,0,0,0)",
+    plot_bgcolor: "#0b1220",
+    font: { color: "#f8fafc" },
+    margin: { l: 55, r: 20, t: 25, b: 35 },
+    xaxis: { rangeslider: { visible: false }, gridcolor: "#1e293b" },
+    yaxis: { title: "Brent (USD)", gridcolor: "#1e293b" },
+    legend: { orientation: "h", y: 1.08 }
+  }, { responsive: true });
+
+  document.getElementById("windowTbody").innerHTML = pins.map(p => `
+    <tr class="ev-row ${p.isMain ? "active" : ""}" data-id="${p.id}">
+      <td><strong>${escHtml(p.pin)}</strong></td>
+      <td>${escHtml(p.offset)}</td>
+      <td>${escHtml(p.ts.replace("T", " "))}</td>
+      <td>${escHtml(p.channel)}</td>
+      <td>${p.ign != null ? p.ign.toFixed(2) + "×" : "-"}</td>
+      <td>${p.exc_1h != null ? p.exc_1h.toFixed(2) + "%" : "-"}</td>
+      <td>${escHtml(p.text)}</td>
+    </tr>
+  `).join("");
+
+  document.querySelectorAll("#windowTbody tr.ev-row").forEach(tr => {
+    tr.addEventListener("click", () => selectEvent(Number(tr.dataset.id)));
+  });
+}
+
+function selectEvent(id) {
+  activeEventId = id;
+  const filtered = getFilteredEvents();
+  renderTopChart(filtered);
+  renderTable(filtered);
+  renderHorizonView();
+}
+
+function refreshAll() {
+  const filtered = getFilteredEvents();
+  document.getElementById("filterStats").innerHTML =
+    `<span>Matching / Highlighted News: <strong>${filtered.length}</strong> / ${EVENTS.length}</span>` +
+    `<span>All-Time Price Range: <strong>${PRICEDATA.bars_4h[0]?.t.slice(0, 10)}</strong> → <strong>${PRICEDATA.bars_4h[PRICEDATA.bars_4h.length - 1]?.t.slice(0, 10)}</strong></span>`;
+
+  if (filtered.length > 0 && !filtered.some(e => e.id === activeEventId)) {
+    activeEventId = filtered[filtered.length - 1].id;
+  }
+  renderTopChart(filtered);
+  renderTable(filtered);
+  renderHorizonView();
+}
+
+async function init() {
+  const [pRes, eRes, wRes] = await Promise.all([
+    fetch("site_data/prices_all.json"),
+    fetch("site_data/events.json"),
+    fetch("site_data/event_windows.json")
+  ]);
+  PRICEDATA = await pRes.json();
+  EVENTS = await eRes.json();
+  WINDOWS = await wRes.json();
+
+  const channels = [...new Set(EVENTS.map(e => e.channel))].sort();
+  const chSel = document.getElementById("fChannel");
+  channels.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c;
+    opt.textContent = c;
+    chSel.appendChild(opt);
+  });
+
+  ["fSplit", "fChannel", "fMinIgn", "fMinExc1h", "fKeyword", "fRes"].forEach(id => {
+    document.getElementById(id).addEventListener("input", refreshAll);
+    document.getElementById(id).addEventListener("change", refreshAll);
+  });
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeHorizon = btn.dataset.h;
+      renderHorizonView();
+    });
+  });
+
+  if (EVENTS.length > 0) activeEventId = EVENTS[EVENTS.length - 1].id;
+  refreshAll();
+}
+
+init();
+</script>
+</body>
+</html>
