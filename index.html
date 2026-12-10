@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Brent News Explorer v2 — 4-Baseline Ignition & Market Sessions</title>
+  <title>Brent News Explorer v2 — Unsigned Spike Detection & Market Sessions</title>
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <style>
     :root {
@@ -17,7 +17,7 @@
     h1 { margin: 0 0 4px; font-size: 1.35rem; }
     .sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 14px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; align-items: end; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; }
     label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
     select, input[type="text"], input[type="number"] {
       width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
@@ -48,15 +48,13 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Brent Crude Oil — 4-Baseline Ignition, % Move Filter & Open Market Sessions</h1>
+  <h1>Brent Crude Oil — Unsigned Spike Detection & Open Market Sessions</h1>
   <div class="sub">
-    Ignition multiple = (0→5m move %) / (causal baseline avg %). Entering <strong>1.25</strong> means +0.25 above average; <strong>3.0</strong> means 3× above all 4 baselines.
+    Prices are trimmed strictly to the news timeline. Ignition multiple = unsigned 5m range <code>(High - Low) / Open</code> divided by each causal average (Last 7 candles, 6×7=42, 19×7=133, 49×7=343). Use <strong>1.25</strong> for +0.25 above average, or <strong>3.0</strong> for 3× spikes.
   </div>
 
-  <!-- 1. ALL-TIME TOP CHART WITH HIGHLIGHTED NEWS & OPEN MARKETS -->
   <div class="card"><div id="topChart"></div></div>
 
-  <!-- 2. FILTERS -->
   <div class="card">
     <div class="filters">
       <div>
@@ -100,7 +98,6 @@
     <div class="stats" id="filterStats"></div>
   </div>
 
-  <!-- 3. FILTERED NEWS TABLE -->
   <div class="card">
     <div class="table-box">
       <table>
@@ -109,7 +106,7 @@
             <th>Time (UTC)</th>
             <th>Open Markets</th>
             <th>+5m Ref</th>
-            <th>0→5m %</th>
+            <th>5m Range %</th>
             <th>Min Ign</th>
             <th>1h %</th>
             <th>2h %</th>
@@ -123,7 +120,6 @@
     </div>
   </div>
 
-  <!-- 4. SELECTED EVENT & ±1h / ±2h / ±4h / ±24h CHARTS WITH MARKET DOTS -->
   <div class="card">
     <div class="headline-box" id="selectedHeadline">Loading...</div>
     <div class="metrics-grid" id="selectedMetrics"></div>
@@ -284,7 +280,7 @@ function renderHorizonView() {
     `0m: <strong>$${ev.p0.toFixed(2)}</strong> → +5m Ref: <strong>$${ev.p5_ref.toFixed(2)}</strong><br><br>${esc(ev.text)}`;
 
   const cards = [
-    ["0→5m Move", `${ev.m05.toFixed(2)}%`],
+    ["5m Unsigned Range", `${ev.m05.toFixed(2)}%`],
     ["Min Ign (All 4)", ev.ign_min != null ? `${ev.ign_min.toFixed(2)}×` : "-"],
     ["vs Last 7 / 6×7 (42)", `${ev.r_l7 ?? "-"}× / ${ev.r_7d ?? "-"}×`],
     ["vs 19×7 / 49×7", `${ev.r_20d ?? "-"}× / ${ev.r_50d ?? "-"}×`],
@@ -386,7 +382,7 @@ function refreshAll() {
   document.getElementById("filterStats").innerHTML =
     `<span>Highlighted Matching Events: <strong>${f.length}</strong> / ${EVENTS.length}</span>` +
     `<span>≥ 1.25× (+0.25 above avg): <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 1.25).length}</strong></span>` +
-    `<span>≥ 3.0× All-4-Avg Ignitions: <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 3.0).length}</strong></span>`;
+    `<span>≥ 3.0× All-4-Avg Spikes: <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 3.0).length}</strong></span>`;
   if (f.length && !f.some(e => e.id === activeEventId)) activeEventId = f[f.length - 1].id;
   renderTopChart(f);
   renderTable(f);
