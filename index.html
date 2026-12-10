@@ -3,413 +3,223 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Brent News Explorer v2 — Unsigned Spike Detection & Market Sessions</title>
+  <meta name="theme-color" content="#0b1120" />
+  <title>Brent News Explorer — Market Intelligence</title>
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a; --panel: #1e293b; --panel-2: #0b1220;
-      --text: #f8fafc; --muted: #94a3b8; --border: #334155;
-      --accent: #38bdf8; --highlight: #facc15;
+      color-scheme: dark;
+      --bg: #080e1b; --surface: #111b2d; --surface-2: #0c1525; --surface-3: #17243a;
+      --text: #e8eef8; --muted: #91a1b9; --faint: #65758e; --border: #263650;
+      --accent: #56c5e8; --accent-soft: rgba(86,197,232,.13); --gold: #f4c96b;
+      --green: #5bd6a2; --red: #f07e83; --radius: 14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    .wrap { max-width: 1440px; margin: 0 auto; padding: 16px 20px 48px; }
-    h1 { margin: 0 0 4px; font-size: 1.35rem; }
-    .sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 14px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; }
-    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
-    select, input[type="text"], input[type="number"] {
-      width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
-      background: var(--panel-2); color: var(--text); font-size: 0.86rem;
+    body { margin: 0; color: var(--text); background: radial-gradient(ellipse at 50% -20%, #172b46 0, var(--bg) 48%); }
+    button, input, select { font: inherit; }
+    .wrap { width: min(1580px, 100%); margin: 0 auto; padding: 28px clamp(14px, 2.5vw, 36px) 56px; }
+    .topline { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; }
+    .brand { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:.75rem; letter-spacing:.13em; text-transform:uppercase; font-weight:700; }
+    .brand-mark { width:9px; height:9px; border-radius:50%; background:var(--green); box-shadow:0 0 16px rgba(91,214,162,.7); }
+    .updated { color:var(--faint); font-size:.76rem; }
+    h1 { margin:0; font-size:clamp(1.55rem, 3vw, 2.35rem); letter-spacing:-.045em; line-height:1.12; }
+    .subtitle { max-width:900px; color:var(--muted); margin:10px 0 22px; line-height:1.65; font-size:.91rem; }
+    .section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin:0 0 12px; }
+    .section-head h2 { font-size:1rem; margin:0; letter-spacing:-.015em; }
+    .section-note { color:var(--faint); font-size:.76rem; }
+    .panel { background:linear-gradient(145deg, rgba(20,32,51,.97), rgba(13,22,37,.98)); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 12px 32px rgba(0,0,0,.14); padding:clamp(13px, 1.6vw, 20px); margin-bottom:16px; }
+    .chart-panel { padding:10px 12px 4px; }
+    #topChart { height:clamp(340px, 43vw, 500px); }
+    .filters-grid { display:grid; grid-template-columns:repeat(6, minmax(135px,1fr)); gap:13px; align-items:end; }
+    .field label, .field-label { display:block; color:var(--muted); font-size:.72rem; font-weight:650; letter-spacing:.035em; margin:0 0 7px; }
+    select, input[type="text"], input[type="number"] { width:100%; min-height:39px; border:1px solid var(--border); border-radius:9px; background:var(--surface-2); color:var(--text); padding:8px 10px; outline:none; transition:border-color .15s, box-shadow .15s; }
+    select:focus, input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+    .check-group { display:flex; flex-wrap:wrap; gap:8px 12px; min-height:39px; align-items:center; }
+    .check-group label { display:flex; gap:6px; align-items:center; color:var(--text); font-size:.8rem; cursor:pointer; white-space:nowrap; }
+    input[type="checkbox"] { accent-color:var(--accent); width:15px; height:15px; }
+    .filter-footer { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; border-top:1px solid var(--border); margin-top:15px; padding-top:13px; }
+    .stats { display:flex; flex-wrap:wrap; gap:8px; }
+    .stat { border:1px solid var(--border); background:var(--surface-2); padding:7px 10px; border-radius:8px; color:var(--muted); font-size:.76rem; }
+    .stat strong { color:var(--text); font-variant-numeric:tabular-nums; margin-left:4px; }
+    .reset-btn { border:1px solid var(--border); background:transparent; color:var(--muted); padding:7px 11px; border-radius:8px; cursor:pointer; font-size:.77rem; }
+    .reset-btn:hover { color:var(--text); border-color:var(--accent); }
+    .table-meta { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; color:var(--muted); font-size:.78rem; }
+    .table-box { max-height:350px; overflow:auto; border:1px solid var(--border); border-radius:10px; }
+    table { width:100%; border-collapse:collapse; font-size:.79rem; min-width:900px; }
+    th, td { padding:10px 11px; border-bottom:1px solid rgba(38,54,80,.72); text-align:left; vertical-align:top; }
+    th { position:sticky; top:0; z-index:2; background:#101b2d; color:var(--muted); font-size:.69rem; letter-spacing:.055em; text-transform:uppercase; white-space:nowrap; }
+    td { color:#cbd6e6; }
+    tr.ev-row { cursor:pointer; transition:background .12s; }
+    tr.ev-row:hover { background:rgba(86,197,232,.075); }
+    tr.ev-row.active { background:rgba(244,201,107,.10); }
+    tr.ev-row.active td:first-child { box-shadow:inset 3px 0 var(--gold); }
+    .headline-cell { min-width:260px; max-width:520px; line-height:1.45; }
+    .pill { display:inline-block; padding:3px 7px; border-radius:99px; font-size:.68rem; border:1px solid var(--border); color:var(--muted); white-space:nowrap; }
+    .pill.train { color:#a5b4fc; border-color:rgba(165,180,252,.25); background:rgba(99,102,241,.08); }
+    .pill.test { color:#70d9b0; border-color:rgba(112,217,176,.25); background:rgba(16,185,129,.08); }
+    .detail-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin-bottom:14px; }
+    .headline-box { border-left:3px solid var(--gold); padding:4px 0 4px 13px; line-height:1.6; min-width:0; }
+    .headline-box .meta { display:block; color:var(--muted); font-size:.76rem; margin-bottom:6px; }
+    .headline-box .story { color:var(--text); font-size:.92rem; overflow-wrap:anywhere; }
+    .metrics-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:9px; margin:15px 0 17px; }
+    .metric { background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:11px 12px; min-width:0; }
+    .metric .k { color:var(--muted); font-size:.68rem; line-height:1.35; }
+    .metric .v { font-size:1.03rem; font-weight:700; margin-top:5px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:2px 0 8px; }
+    .tab-btn { border:1px solid var(--border); border-radius:8px; padding:7px 13px; color:var(--muted); background:var(--surface-2); cursor:pointer; font-size:.78rem; }
+    .tab-btn:hover { border-color:var(--accent); color:var(--text); }
+    .tab-btn.active { color:#061521; background:var(--accent); border-color:var(--accent); font-weight:750; }
+    #horizonChart { height:430px; }
+    .subheading { font-size:.9rem; margin:16px 0 9px; }
+    .empty { color:var(--muted); text-align:center; padding:30px 14px; font-size:.85rem; }
+    .footnote { color:var(--faint); font-size:.72rem; line-height:1.6; margin:10px 2px 0; }
+    @media (max-width:1100px) { .filters-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .metrics-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width:650px) {
+      .wrap { padding:19px 11px 36px; } .topline { align-items:flex-start; flex-direction:column; gap:6px; }
+      .filters-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+      .metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #topChart { height:350px; } #horizonChart { height:370px; }
+      .panel { border-radius:11px; } .section-head { align-items:flex-start; flex-direction:column; gap:4px; }
     }
-    .chk-row { display: flex; gap: 10px; flex-wrap: wrap; padding: 6px 0; font-size: 0.84rem; }
-    .chk-row label { display: inline-flex; align-items: center; gap: 5px; color: var(--text); margin: 0; cursor: pointer; }
-    .stats { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); }
-    .stats strong { color: var(--text); }
-    .table-box { max-height: 230px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-    th { position: sticky; top: 0; background: var(--panel-2); z-index: 1; }
-    tr.ev-row { cursor: pointer; }
-    tr.ev-row:hover { background: rgba(56, 189, 248, 0.12); }
-    tr.ev-row.active { background: rgba(250, 204, 21, 0.18); }
-    .headline-box { background: var(--panel-2); border-left: 4px solid var(--highlight); padding: 11px 14px; border-radius: 6px; margin-bottom: 12px; line-height: 1.45; }
-    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 12px; }
-    .metric { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
-    .metric .k { font-size: 0.74rem; color: var(--muted); }
-    .metric .v { font-size: 1.0rem; font-weight: 600; margin-top: 2px; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    .tab-btn { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; font-weight: 500; }
-    .tab-btn.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
-    #topChart { height: 470px; }
-    #horizonChart { height: 470px; }
+    @media (max-width:390px) { .filters-grid { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Brent Crude Oil — Unsigned Spike Detection & Open Market Sessions</h1>
-  <div class="sub">
-    Prices are trimmed strictly to the news timeline. Ignition multiple = unsigned 5m range <code>(High - Low) / Open</code> divided by each causal average (Last 7 candles, 6×7=42, 19×7=133, 49×7=343). Use <strong>1.25</strong> for +0.25 above average, or <strong>3.0</strong> for 3× spikes.
-  </div>
+  <header>
+    <div class="topline"><div class="brand"><span class="brand-mark"></span> Market intelligence workspace</div><div class="updated" id="dataStatus">Loading market data…</div></div>
+    <h1>Brent Crude Oil <span style="color:var(--accent)">/</span> News Explorer</h1>
+    <p class="subtitle">Explore how news events align with Brent price behaviour and global market sessions. The overview chart is limited to price periods covered by at least one news event’s ±24-hour timeline. Future movement filters use candle open/close prices, excluding intrabar wicks.</p>
+  </header>
 
-  <div class="card"><div id="topChart"></div></div>
+  <section class="panel chart-panel">
+    <div class="section-head" style="padding:8px 8px 0"><h2>Price history & news timeline</h2><span class="section-note">Select a news marker to inspect its event window</span></div>
+    <div id="topChart"></div>
+  </section>
 
-  <div class="card">
-    <div class="filters">
-      <div>
-        <label for="fSplit">Split</label>
-        <select id="fSplit">
-          <option value="all">All Events</option>
-          <option value="train">Train (&lt; 2026-04-07)</option>
-          <option value="test">Test (&ge; 2026-04-07)</option>
-        </select>
-      </div>
-      <div>
-        <label for="fMinIgn">Min Ignition Multiple (×, e.g. 1.25 or 3.0)</label>
-        <input id="fMinIgn" type="number" step="0.25" min="0" value="0" />
-      </div>
-      <div>
-        <label for="fHorizon">Post-5m Horizon</label>
-        <select id="fHorizon">
-          <option value="exc_1h">1h Move (%)</option>
-          <option value="exc_2h">2h Move (%)</option>
-          <option value="exc_4h">4h Move (%)</option>
-          <option value="exc_24h">24h Move (%)</option>
-        </select>
-      </div>
-      <div>
-        <label for="fMinPct">Min Move from +5m Ref (%)</label>
-        <input id="fMinPct" type="number" step="0.5" min="0" value="0" />
-      </div>
-      <div>
-        <label for="fKeyword">Keyword Filter</label>
-        <input id="fKeyword" type="text" placeholder="e.g. Iran, OPEC, pipeline" />
-      </div>
-      <div>
-        <label>Open Markets Filter</label>
-        <div class="chk-row">
-          <label><input type="checkbox" id="mAsia" checked /> Asia</label>
-          <label><input type="checkbox" id="mEurope" checked /> Europe</label>
-          <label><input type="checkbox" id="mAmerica" checked /> America</label>
-        </div>
-      </div>
+  <section class="panel">
+    <div class="section-head"><h2>Filter events</h2><span class="section-note">Filters update the overview chart and event table</span></div>
+    <div class="filters-grid">
+      <div class="field"><label for="fSplit">DATA SPLIT</label><select id="fSplit"><option value="all">All events</option><option value="train">Train (&lt; 7 Apr 2026)</option><option value="test">Test (≥ 7 Apr 2026)</option></select></div>
+      <div class="field"><label for="fMinIgn">MIN. IGNITION MULTIPLE</label><input id="fMinIgn" type="number" step="0.25" min="0" value="0" placeholder="e.g. 1.25" /></div>
+      <div class="field"><label for="fHorizon">MOVEMENT HORIZON</label><select id="fHorizon"><option value="exc_1h">1 hour</option><option value="exc_2h">2 hours</option><option value="exc_4h">4 hours</option><option value="exc_24h">24 hours</option></select></div>
+      <div class="field"><label for="fMinPct">MIN. OPEN/CLOSE MOVE (%)</label><input id="fMinPct" type="number" step="0.1" min="0" value="0" placeholder="e.g. 1.0" /></div>
+      <div class="field"><label for="fKeyword">NEWS KEYWORD</label><input id="fKeyword" type="text" placeholder="Iran, OPEC, pipeline…" /></div>
+      <div class="field"><span class="field-label">OPEN MARKET SESSIONS</span><div class="check-group"><label><input type="checkbox" id="mAsia" checked /> Asia</label><label><input type="checkbox" id="mEurope" checked /> Europe</label><label><input type="checkbox" id="mAmerica" checked /> America</label></div></div>
     </div>
-    <div class="stats" id="filterStats"></div>
-  </div>
+    <div class="filter-footer"><div class="stats" id="filterStats"></div><button class="reset-btn" id="resetFilters" type="button">Reset filters ↺</button></div>
+    <p class="footnote">Movement filter definition: maximum absolute deviation from the +5m reference price across future candle OPEN and CLOSE values. High/low wicks are excluded. The initial 5-minute ignition metric remains based on the high-low range.</p>
+  </section>
 
-  <div class="card">
-    <div class="table-box">
-      <table>
-        <thead>
-          <tr>
-            <th>Time (UTC)</th>
-            <th>Open Markets</th>
-            <th>+5m Ref</th>
-            <th>5m Range %</th>
-            <th>Min Ign</th>
-            <th>1h %</th>
-            <th>2h %</th>
-            <th>4h %</th>
-            <th>24h %</th>
-            <th>Headline</th>
-          </tr>
-        </thead>
-        <tbody id="newsTbody"></tbody>
-      </table>
-    </div>
-  </div>
+  <section class="panel">
+    <div class="section-head"><h2>News events</h2><span class="section-note">Choose a row to open its detailed timeline</span></div>
+    <div class="table-meta"><span id="tableCount">0 events</span><span>Newest events first · up to 500 displayed</span></div>
+    <div class="table-box"><table><thead><tr><th>Time (UTC)</th><th>Split</th><th>Open markets</th><th>+5m ref.</th><th>5m range</th><th>Ignition</th><th>1h body move</th><th>2h</th><th>4h</th><th>24h</th><th>News headline</th></tr></thead><tbody id="newsTbody"></tbody></table></div>
+  </section>
 
-  <div class="card">
-    <div class="headline-box" id="selectedHeadline">Loading...</div>
+  <section class="panel">
+    <div class="section-head"><h2>Selected event</h2><span class="section-note">Price action and related headlines around the selected news item</span></div>
+    <div class="headline-box" id="selectedHeadline"><span class="story">Loading event details…</span></div>
     <div class="metrics-grid" id="selectedMetrics"></div>
-    <div class="tabs">
-      <button class="tab-btn active" data-h="1h">±1h</button>
-      <button class="tab-btn" data-h="2h">±2h</button>
-      <button class="tab-btn" data-h="4h">±4h</button>
-      <button class="tab-btn" data-h="24h">±24h</button>
-    </div>
+    <div class="section-head" style="margin-top:8px"><h2>Event price timeline</h2><span class="section-note">Candlestick chart · UTC</span></div>
+    <div class="tabs"><button class="tab-btn active" data-h="1h">±1 hour</button><button class="tab-btn" data-h="2h">±2 hours</button><button class="tab-btn" data-h="4h">±4 hours</button><button class="tab-btn" data-h="24h">±24 hours</button></div>
     <div id="horizonChart"></div>
-    <h3 style="margin: 12px 0 8px; font-size: 0.98rem;">Headlines Inside Active Window</h3>
-    <div class="table-box">
-      <table>
-        <thead>
-          <tr>
-            <th>Pin</th>
-            <th>Offset</th>
-            <th>Time (UTC)</th>
-            <th>Open Markets</th>
-            <th>Min Ign</th>
-            <th>1h %</th>
-            <th>Headline</th>
-          </tr>
-        </thead>
-        <tbody id="windowTbody"></tbody>
-      </table>
-    </div>
-  </div>
+    <h3 class="subheading">Headlines inside the active window</h3>
+    <div class="table-box"><table style="min-width:760px"><thead><tr><th>Marker</th><th>Offset</th><th>Time (UTC)</th><th>Open markets</th><th>Ignition</th><th>1h body move</th><th>Headline</th></tr></thead><tbody id="windowTbody"></tbody></table></div>
+  </section>
 </div>
 
 <script>
-const MARKET_COLORS = {
-  "Asia": "#26c6da",
-  "Europe": "#ab47bc",
-  "America": "#ffa726",
-  "Asia + Europe": "#5c6bc0",
-  "Europe + America": "#ef5350",
-  "After-Hours": "#78909c"
-};
-
-let PRICEDATA = null, EVENTS = [], WINDOWS = {};
-let activeEventId = null, activeHorizon = "1h";
-
-function esc(s) {
-  return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-}
-
-function getFilteredEvents() {
-  const split = document.getElementById("fSplit").value;
-  const minIgn = parseFloat(document.getElementById("fMinIgn").value) || 0;
-  const hKey = document.getElementById("fHorizon").value;
-  const minPct = parseFloat(document.getElementById("fMinPct").value) || 0;
-  const kw = document.getElementById("fKeyword").value.trim().toLowerCase();
-  const okAsia = document.getElementById("mAsia").checked;
-  const okEur = document.getElementById("mEurope").checked;
-  const okAme = document.getElementById("mAmerica").checked;
-
-  return EVENTS.filter(ev => {
-    if (split !== "all" && ev.split !== split) return false;
-    if (minIgn > 0 && (ev.ign_min == null || ev.ign_min < minIgn)) return false;
-    if (minPct > 0 && (ev[hKey] == null || ev[hKey] < minPct)) return false;
-    const mMatch = (okAsia && ev.is_asia) || (okEur && ev.is_europe) || (okAme && ev.is_america);
-    if (!mMatch) return false;
-    if (kw && !ev.text.toLowerCase().includes(kw) && !ev.channel.toLowerCase().includes(kw)) return false;
+const MARKET_COLORS = {"Asia":"#26c6da","Europe":"#ab47bc","America":"#ffa726","Asia + Europe":"#5c6bc0","Europe + America":"#ef5350","After-Hours":"#78909c"};
+const PLOT_CONFIG = {responsive:true, displaylogo:false, modeBarButtonsToRemove:["lasso2d","select2d"]};
+const PLOT_LAYOUT = {paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"#0c1525",font:{color:"#dce6f4",family:"Inter,system-ui,sans-serif",size:11},hoverlabel:{bgcolor:"#17243a",bordercolor:"#3b506f",font:{color:"#f8fafc"}},margin:{l:58,r:22,t:24,b:42},xaxis:{gridcolor:"rgba(75,95,125,.22)",zerolinecolor:"rgba(75,95,125,.22)"},yaxis:{gridcolor:"rgba(75,95,125,.22)",zerolinecolor:"rgba(75,95,125,.22)"},legend:{orientation:"h",y:1.13,x:0,font:{size:10}}};
+let PRICEDATA=null, EVENTS=[], WINDOWS={}, activeEventId=null, activeHorizon="1h";
+const $ = id => document.getElementById(id);
+function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+function fmt(v,d=2,suffix=""){return v==null||!Number.isFinite(Number(v))?"—":`${Number(v).toFixed(d)}${suffix}`;}
+function getFilteredEvents(){
+  const split=$("fSplit").value, minIgn=parseFloat($("fMinIgn").value)||0, hKey=$("fHorizon").value, minPct=parseFloat($("fMinPct").value)||0;
+  const kw=$("fKeyword").value.trim().toLowerCase(), okAsia=$("mAsia").checked, okEur=$("mEurope").checked, okAme=$("mAmerica").checked;
+  return EVENTS.filter(ev=>{
+    if(split!=="all"&&ev.split!==split)return false;
+    if(minIgn>0&&(ev.ign_min==null||ev.ign_min<minIgn))return false;
+    if(minPct>0&&(ev[hKey]==null||ev[hKey]<minPct))return false;
+    const marketMatch=(okAsia&&ev.is_asia)||(okEur&&ev.is_europe)||(okAme&&ev.is_america);
+    if(!marketMatch)return false;
+    if(kw&&!String(ev.text||"").toLowerCase().includes(kw)&&!String(ev.channel||"").toLowerCase().includes(kw))return false;
     return true;
   });
 }
-
-function renderTopChart(filtered) {
-  const bars = PRICEDATA.bars_4h || [];
-  const fSet = new Set(filtered.map(e => e.id));
-  const other = EVENTS.filter(e => !fSet.has(e.id));
-
-  const traces = [
-    {
-      x: bars.map(b => b.t), y: bars.map(b => b.c),
-      type: "scatter", mode: "lines", name: "Brent (4h)",
-      line: { color: "#64748b", width: 1.6 }, yaxis: "y"
-    },
-    {
-      x: other.map(e => e.ts), y: other.map(e => e.p0),
-      customdata: other.map(e => e.id),
-      text: other.map(e => `[${e.markets}] Ign:${e.ign_min ?? "-"}× — ${e.text}`),
-      type: "scatter", mode: "markers", name: `All Other News (${other.length})`,
-      marker: { color: "#38bdf8", size: 6, opacity: 0.65 }, yaxis: "y",
-      hovertemplate: "%{x} UTC<br>$%{y:.2f}<br>%{text}<extra></extra>"
-    },
-    {
-      x: filtered.map(e => e.ts), y: filtered.map(e => e.p0),
-      customdata: filtered.map(e => e.id),
-      text: filtered.map(e => `[${e.markets}] MinIgn:${e.ign_min ?? "-"}× | 1h:${e.exc_1h ?? "-"}% — ${e.text}`),
-      type: "scatter", mode: "markers", name: `Filtered / Highlighted (${filtered.length})`,
-      marker: { color: "#facc15", size: 11, symbol: "diamond", line: { color: "#0f172a", width: 1.2 } }, yaxis: "y",
-      hovertemplate: "<b>HIGHLIGHTED · %{x} UTC</b><br>$%{y:.2f}<br>%{text}<extra></extra>"
-    }
+function plotEmpty(id,message){Plotly.newPlot(id,[],{...PLOT_LAYOUT,annotations:[{text:message,showarrow:false,x:.5,y:.5,xref:"paper",yref:"paper",font:{color:"#91a1b9",size:13}}]},PLOT_CONFIG);}
+function renderTopChart(filtered){
+  const bars=PRICEDATA?.bars_4h||[];
+  if(!bars.some(b=>b.c!=null)){plotEmpty("topChart","No price bars are available for the news timelines.");return;}
+  const visibleIds=new Set(filtered.map(e=>e.id));
+  // Only news events are plotted as markers; unrelated price-only history is excluded by Python timeline masking.
+  const allNews=EVENTS;
+  const other=allNews.filter(e=>!visibleIds.has(e.id));
+  const traces=[
+    {x:bars.map(b=>b.t),y:bars.map(b=>b.c),type:"scatter",mode:"lines",name:"Brent · 4h",connectgaps:false,line:{color:"#8da0ba",width:1.7},yaxis:"y",hovertemplate:"%{x} UTC<br>$%{y:.2f}<extra></extra>"},
+    {x:other.map(e=>e.ts),y:other.map(e=>e.p0),customdata:other.map(e=>e.id),text:other.map(e=>`[${e.markets}] Ignition: ${e.ign_min??"—"}× · ${e.text}`),type:"scatter",mode:"markers",name:`Other news (${other.length})`,marker:{color:"#56c5e8",size:6,opacity:.58},yaxis:"y",hovertemplate:"%{x} UTC<br>$%{y:.2f}<br>%{text}<extra></extra>"},
+    {x:filtered.map(e=>e.ts),y:filtered.map(e=>e.p0),customdata:filtered.map(e=>e.id),text:filtered.map(e=>`[${e.markets}] Ignition: ${e.ign_min??"—"}× · 1h body move: ${e.exc_1h??"—"}% · ${e.text}`),type:"scatter",mode:"markers",name:`Matching news (${filtered.length})`,marker:{color:"#f4c96b",size:10,symbol:"diamond",line:{color:"#111b2d",width:1.2}},yaxis:"y",hovertemplate:"<b>%{x} UTC</b><br>$%{y:.2f}<br>%{text}<extra></extra>"}
   ];
-
-  Object.entries(MARKET_COLORS).forEach(([label, color]) => {
-    const sub = bars.filter(b => b.m === label);
-    if (!sub.length) return;
-    traces.push({
-      x: sub.map(b => b.t), y: sub.map(() => 1),
-      type: "scatter", mode: "markers", name: `Open: ${label}`,
-      marker: { color, size: 6 }, yaxis: "y2",
-      hovertemplate: `%{x} UTC · Open: <b>${label}</b><extra></extra>`
-    });
-  });
-
-  const act = EVENTS.find(e => e.id === activeEventId);
-  if (act) {
-    traces.push({
-      x: [act.ts], y: [act.p0], type: "scatter", mode: "markers", name: "Selected",
-      marker: { color: "#ef4444", size: 16, symbol: "star", line: { color: "#fff", width: 1.2 } }, yaxis: "y",
-      hoverinfo: "skip"
-    });
+  Object.entries(MARKET_COLORS).forEach(([label,color])=>{const sub=bars.filter(b=>b.m===label&&b.c!=null);if(sub.length)traces.push({x:sub.map(b=>b.t),y:sub.map(()=>1),type:"scatter",mode:"markers",name:`Open: ${label}`,marker:{color,size:5},yaxis:"y2",hovertemplate:`%{x} UTC · ${label}<extra></extra>`});});
+  const act=EVENTS.find(e=>e.id===activeEventId);
+  if(act)traces.push({x:[act.ts],y:[act.p0],customdata:[act.id],type:"scatter",mode:"markers",name:"Selected event",marker:{color:"#f07e83",size:15,symbol:"star",line:{color:"#fff",width:1.2}},yaxis:"y",hoverinfo:"skip"});
+  Plotly.newPlot("topChart",traces,{...PLOT_LAYOUT,margin:{l:58,r:22,t:35,b:40},xaxis:{...PLOT_LAYOUT.xaxis},yaxis:{domain:[.16,1],title:"Brent (USD)",gridcolor:"rgba(75,95,125,.22)"},yaxis2:{domain:[0,.10],showticklabels:false,range:[.5,1.5],title:"Sessions",zeroline:false},legend:{...PLOT_LAYOUT.legend,y:1.16}},PLOT_CONFIG).then(gd=>{gd.on("plotly_click",d=>{const pt=d.points?.[0];if(pt&&typeof pt.customdata==="number")selectEvent(pt.customdata);});});
+}
+function renderTable(filtered){
+  const tbody=$("newsTbody");
+  $("tableCount").textContent=`${filtered.length} matching event${filtered.length===1?"":"s"} · ${EVENTS.length} total`;
+  if(!filtered.length){tbody.innerHTML=`<tr><td colspan="11" class="empty">No events match these filters. Try reducing the thresholds or changing the market sessions.</td></tr>`;return;}
+  tbody.innerHTML=filtered.slice().reverse().slice(0,500).map(ev=>`<tr class="ev-row ${ev.id===activeEventId?"active":""}" data-id="${ev.id}">
+    <td style="white-space:nowrap">${esc(ev.ts.replace("T"," "))}</td><td><span class="pill ${ev.split}">${esc(ev.split)}</span></td><td>${esc(ev.markets)}</td><td>$${fmt(ev.p5_ref)}</td><td>${fmt(ev.m05,2,"%")}</td><td><strong>${fmt(ev.ign_min,2,"×")}</strong></td><td>${fmt(ev.exc_1h,2,"%")}</td><td>${fmt(ev.exc_2h,2,"%")}</td><td>${fmt(ev.exc_4h,2,"%")}</td><td>${fmt(ev.exc_24h,2,"%")}</td><td class="headline-cell">${esc(ev.text)}</td></tr>`).join("");
+  tbody.querySelectorAll("tr[data-id]").forEach(tr=>tr.addEventListener("click",()=>selectEvent(Number(tr.dataset.id))));
+}
+function renderHorizonView(){
+  const ev=EVENTS.find(e=>e.id===activeEventId);
+  if(!ev){$("selectedHeadline").innerHTML='<span class="story">Select an event from the table or chart to inspect its timeline.</span>';$("selectedMetrics").innerHTML="";$("windowTbody").innerHTML='<tr><td colspan="7" class="empty">No event selected.</td></tr>';plotEmpty("horizonChart","Select a news event to display its price timeline.");return;}
+  $("selectedHeadline").innerHTML=`<span class="meta">★ ${esc(ev.ts.replace("T"," "))} UTC &nbsp;·&nbsp; ${esc(ev.markets)} &nbsp;·&nbsp; ${esc(ev.channel)}</span><div class="story">${esc(ev.text||"No headline text available.")}</div>`;
+  const cards=[["Price at event",`$${fmt(ev.p0)}`],["+5m reference",`$${fmt(ev.p5_ref)}`],["Initial 5m range",fmt(ev.m05,2,"%")],["Minimum ignition",fmt(ev.ign_min,2,"×")],["1h body-based move",fmt(ev.exc_1h,2,"%")],["24h body-based move",fmt(ev.exc_24h,2,"%")]];
+  $("selectedMetrics").innerHTML=cards.map(([k,v])=>`<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  const hours=parseInt(activeHorizon,10), evMs=new Date(ev.ts+"Z").getTime(), halfMs=hours*3600000, bars=(WINDOWS[String(ev.id)]||{})[activeHorizon]||[];
+  if(!bars.length){plotEmpty("horizonChart","No detailed price window is available for this event.");}
+  const winNews=EVENTS.filter(o=>{const t=new Date(o.ts+"Z").getTime();return t>=evMs-halfMs&&t<=evMs+halfMs;});
+  let nIdx=1;const pins=winNews.map(n=>{const isMain=n.id===ev.id,diff=Math.round((new Date(n.ts+"Z").getTime()-evMs)/60000);return{...n,pin:isMain?"★":`#${nIdx++}`,offset:`${diff>=0?"+":""}${diff}m`,isMain};});
+  if(bars.length){
+    const other=pins.filter(p=>!p.isMain);
+    const traces=[
+      {x:bars.map(b=>b.t),open:bars.map(b=>b.o),high:bars.map(b=>b.h),low:bars.map(b=>b.l),close:bars.map(b=>b.c),type:"candlestick",name:`Brent · ${activeHorizon}`,increasing:{line:{color:"#4fc69a"}},decreasing:{line:{color:"#ed7e83"}},yaxis:"y"},
+      {x:other.map(p=>p.ts),y:other.map(p=>p.p0),text:other.map(p=>`${p.pin} ${String(p.text||"").slice(0,34)}`),customdata:other.map(p=>p),type:"scatter",mode:"markers+text",textposition:"top center",name:"Related news",marker:{color:"#56c5e8",size:8,line:{color:"#fff",width:1}},yaxis:"y",hovertemplate:"<b>%{customdata.pin} · %{x} UTC</b><br>%{customdata.text}<extra></extra>"},
+      {x:[ev.ts],y:[ev.p0],text:["★ Selected event"],type:"scatter",mode:"markers+text",textposition:"top center",name:"Selected event",marker:{color:"#f4c96b",size:13,symbol:"star",line:{color:"#111b2d",width:1}},yaxis:"y"}
+    ];
+    Object.entries(MARKET_COLORS).forEach(([label,color])=>{const sub=bars.filter(b=>b.m===label);if(sub.length)traces.push({x:sub.map(b=>b.t),y:sub.map(()=>1),type:"scatter",mode:"markers",name:`Open: ${label}`,marker:{color,size:6},yaxis:"y2",hovertemplate:`%{x} UTC · ${label}<extra></extra>`});});
+    Plotly.newPlot("horizonChart",traces,{...PLOT_LAYOUT,margin:{l:58,r:20,t:30,b:40},xaxis:{...PLOT_LAYOUT.xaxis,rangeslider:{visible:false}},yaxis:{domain:[.16,1],title:"Brent (USD)"},yaxis2:{domain:[0,.10],showticklabels:false,range:[.5,1.5],title:"Sessions",zeroline:false},shapes:[{type:"line",x0:bars[0]?.t,x1:bars[bars.length-1]?.t,y0:ev.p5_ref,y1:ev.p5_ref,yref:"y",line:{color:"#56c5e8",width:1.2,dash:"dot"}}]},PLOT_CONFIG);
   }
-
-  Plotly.newPlot("topChart", traces, {
-    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#0b1220", font: { color: "#f8fafc" },
-    margin: { l: 55, r: 20, t: 30, b: 35 },
-    xaxis: { gridcolor: "#1e293b" },
-    yaxis: { domain: [0.16, 1.0], title: "Brent (USD)", gridcolor: "#1e293b" },
-    yaxis2: { domain: [0.0, 0.11], showticklabels: false, range: [0.5, 1.5], title: "Markets" },
-    legend: { orientation: "h", y: 1.12 }
-  }, { responsive: true }).then(gd => {
-    gd.on("plotly_click", d => {
-      const pt = d.points && d.points[0];
-      if (pt && typeof pt.customdata === "number") selectEvent(pt.customdata);
-    });
-  });
+  $("windowTbody").innerHTML=pins.length?pins.map(p=>`<tr class="ev-row ${p.isMain?"active":""}" data-id="${p.id}"><td><strong>${esc(p.pin)}</strong></td><td>${esc(p.offset)}</td><td style="white-space:nowrap">${esc(p.ts.replace("T"," "))}</td><td>${esc(p.markets)}</td><td>${fmt(p.ign_min,2,"×")}</td><td>${fmt(p.exc_1h,2,"%")}</td><td class="headline-cell">${esc(p.text)}</td></tr>`).join(""):'<tr><td colspan="7" class="empty">No other headlines in this time window.</td></tr>';
+  $("windowTbody").querySelectorAll("tr[data-id]").forEach(tr=>tr.addEventListener("click",()=>selectEvent(Number(tr.dataset.id))));
 }
-
-function renderTable(filtered) {
-  const tbody = document.getElementById("newsTbody");
-  tbody.innerHTML = filtered.slice().reverse().slice(0, 300).map(ev => `
-    <tr class="ev-row ${ev.id === activeEventId ? "active" : ""}" data-id="${ev.id}">
-      <td>${esc(ev.ts.replace("T"," "))}</td>
-      <td>${esc(ev.markets)}</td>
-      <td>$${ev.p5_ref.toFixed(2)}</td>
-      <td>${ev.m05.toFixed(2)}%</td>
-      <td><strong>${ev.ign_min != null ? ev.ign_min.toFixed(2) + "×" : "-"}</strong></td>
-      <td>${ev.exc_1h != null ? ev.exc_1h.toFixed(2) + "%" : "-"}</td>
-      <td>${ev.exc_2h != null ? ev.exc_2h.toFixed(2) + "%" : "-"}</td>
-      <td>${ev.exc_4h != null ? ev.exc_4h.toFixed(2) + "%" : "-"}</td>
-      <td>${ev.exc_24h != null ? ev.exc_24h.toFixed(2) + "%" : "-"}</td>
-      <td>${esc(ev.text)}</td>
-    </tr>
-  `).join("");
-  tbody.querySelectorAll("tr.ev-row").forEach(tr => tr.addEventListener("click", () => selectEvent(Number(tr.dataset.id))));
+function selectEvent(id){activeEventId=id;const filtered=getFilteredEvents();renderTopChart(filtered);renderTable(filtered);renderHorizonView();}
+function refreshAll(){
+  const f=getFilteredEvents();
+  $("filterStats").innerHTML=`<span class="stat">Matching events<strong>${f.length.toLocaleString()}</strong></span><span class="stat">Total events<strong>${EVENTS.length.toLocaleString()}</strong></span><span class="stat">≥1.25× ignition<strong>${EVENTS.filter(e=>(e.ign_min??0)>=1.25).length.toLocaleString()}</strong></span><span class="stat">≥3× ignition<strong>${EVENTS.filter(e=>(e.ign_min??0)>=3).length.toLocaleString()}</strong></span>`;
+  if(f.length&&!f.some(e=>e.id===activeEventId))activeEventId=f[f.length-1].id;
+  if(!f.length&&activeEventId!=null)activeEventId=null;
+  renderTopChart(f);renderTable(f);renderHorizonView();
 }
-
-function renderHorizonView() {
-  const ev = EVENTS.find(e => e.id === activeEventId);
-  if (!ev) return;
-
-  document.getElementById("selectedHeadline").innerHTML =
-    `<strong>★ ${esc(ev.ts.replace("T"," "))} UTC</strong> · Open Markets: <strong>${esc(ev.markets)}</strong> · ` +
-    `0m: <strong>$${ev.p0.toFixed(2)}</strong> → +5m Ref: <strong>$${ev.p5_ref.toFixed(2)}</strong><br><br>${esc(ev.text)}`;
-
-  const cards = [
-    ["5m Unsigned Range", `${ev.m05.toFixed(2)}%`],
-    ["Min Ign (All 4)", ev.ign_min != null ? `${ev.ign_min.toFixed(2)}×` : "-"],
-    ["vs Last 7 / 6×7 (42)", `${ev.r_l7 ?? "-"}× / ${ev.r_7d ?? "-"}×`],
-    ["vs 19×7 / 49×7", `${ev.r_20d ?? "-"}× / ${ev.r_50d ?? "-"}×`],
-    ["1h / 2h Move", `${ev.exc_1h ?? "-"}% / ${ev.exc_2h ?? "-"}%`],
-    ["4h / 24h Move", `${ev.exc_4h ?? "-"}% / ${ev.exc_24h ?? "-"}%`]
-  ];
-  document.getElementById("selectedMetrics").innerHTML = cards.map(([k, v]) =>
-    `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
-  ).join("");
-
-  const hours = parseInt(activeHorizon, 10);
-  const evMs = new Date(ev.ts + "Z").getTime();
-  const halfMs = hours * 3600 * 1000;
-  const bars = ((WINDOWS[String(ev.id)] || {})[activeHorizon]) || [];
-
-  const winNews = EVENTS.filter(o => {
-    const t = new Date(o.ts + "Z").getTime();
-    return t >= evMs - halfMs && t <= evMs + halfMs;
-  });
-
-  let nIdx = 1;
-  const pins = winNews.map(n => {
-    const isMain = n.id === ev.id;
-    const diff = Math.round((new Date(n.ts + "Z").getTime() - evMs) / 60000);
-    return { ...n, pin: isMain ? "★" : `#${nIdx++}`, offset: `${diff >= 0 ? "+" : ""}${diff}m`, isMain };
-  });
-
-  const traces = [
-    {
-      x: bars.map(b => b.t), open: bars.map(b => b.o), high: bars.map(b => b.h),
-      low: bars.map(b => b.l), close: bars.map(b => b.c),
-      type: "candlestick", name: `Brent (${activeHorizon})`, yaxis: "y"
-    },
-    {
-      x: pins.filter(p => !p.isMain).map(p => p.ts),
-      y: pins.filter(p => !p.isMain).map(p => p.p0),
-      text: pins.filter(p => !p.isMain).map(p => `${p.pin} ${p.text.slice(0, 28)}`),
-      customdata: pins.filter(p => !p.isMain),
-      type: "scatter", mode: "markers+text", textposition: "top center", name: "Window News",
-      marker: { color: "#38bdf8", size: 9, line: { color: "#fff", width: 1 } }, yaxis: "y",
-      hovertemplate: "<b>%{customdata.pin} (%{customdata.offset}) · %{x}</b><br>[%{customdata.markets}] %{customdata.text}<extra></extra>"
-    },
-    {
-      x: [ev.ts], y: [ev.p0], text: [`★ ${ev.text.slice(0, 28)}`],
-      type: "scatter", mode: "markers+text", textposition: "top center", name: "Selected (★)",
-      marker: { color: "#facc15", size: 15, symbol: "star", line: { color: "#000", width: 1 } }, yaxis: "y"
-    }
-  ];
-
-  Object.entries(MARKET_COLORS).forEach(([label, color]) => {
-    const sub = bars.filter(b => b.m === label);
-    if (!sub.length) return;
-    traces.push({
-      x: sub.map(b => b.t), y: sub.map(() => 1),
-      type: "scatter", mode: "markers", name: `Open: ${label}`,
-      marker: { color, size: 7 }, yaxis: "y2",
-      hovertemplate: `%{x} UTC · Open: <b>${label}</b><extra></extra>`
-    });
-  });
-
-  Plotly.newPlot("horizonChart", traces, {
-    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#0b1220", font: { color: "#f8fafc" },
-    margin: { l: 55, r: 20, t: 25, b: 35 },
-    xaxis: { rangeslider: { visible: false }, gridcolor: "#1e293b" },
-    yaxis: { domain: [0.16, 1.0], title: "Brent (USD)", gridcolor: "#1e293b" },
-    yaxis2: { domain: [0.0, 0.11], showticklabels: false, range: [0.5, 1.5], title: "Markets" },
-    shapes: [{
-      type: "line", x0: bars[0]?.t, x1: bars[bars.length - 1]?.t,
-      y0: ev.p5_ref, y1: ev.p5_ref, yref: "y",
-      line: { color: "#38bdf8", width: 1.3, dash: "dot" }
-    }],
-    legend: { orientation: "h", y: 1.12 }
-  }, { responsive: true });
-
-  document.getElementById("windowTbody").innerHTML = pins.map(p => `
-    <tr class="ev-row ${p.isMain ? "active" : ""}" data-id="${p.id}">
-      <td><strong>${esc(p.pin)}</strong></td>
-      <td>${esc(p.offset)}</td>
-      <td>${esc(p.ts.replace("T"," "))}</td>
-      <td>${esc(p.markets)}</td>
-      <td>${p.ign_min != null ? p.ign_min.toFixed(2) + "×" : "-"}</td>
-      <td>${p.exc_1h != null ? p.exc_1h.toFixed(2) + "%" : "-"}</td>
-      <td>${esc(p.text)}</td>
-    </tr>
-  `).join("");
-  document.querySelectorAll("#windowTbody tr.ev-row").forEach(tr => tr.addEventListener("click", () => selectEvent(Number(tr.dataset.id))));
-}
-
-function selectEvent(id) {
-  activeEventId = id;
-  const f = getFilteredEvents();
-  renderTopChart(f);
-  renderTable(f);
-  renderHorizonView();
-}
-
-function refreshAll() {
-  const f = getFilteredEvents();
-  document.getElementById("filterStats").innerHTML =
-    `<span>Highlighted Matching Events: <strong>${f.length}</strong> / ${EVENTS.length}</span>` +
-    `<span>≥ 1.25× (+0.25 above avg): <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 1.25).length}</strong></span>` +
-    `<span>≥ 3.0× All-4-Avg Spikes: <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 3.0).length}</strong></span>`;
-  if (f.length && !f.some(e => e.id === activeEventId)) activeEventId = f[f.length - 1].id;
-  renderTopChart(f);
-  renderTable(f);
-  renderHorizonView();
-}
-
-async function init() {
-  const [p, e, w] = await Promise.all([
-    fetch("site_data/prices_all.json").then(r => r.json()),
-    fetch("site_data/events.json").then(r => r.json()),
-    fetch("site_data/event_windows.json").then(r => r.json())
-  ]);
-  PRICEDATA = p; EVENTS = e; WINDOWS = w;
-  ["fSplit", "fMinIgn", "fHorizon", "fMinPct", "fKeyword", "mAsia", "mEurope", "mAmerica"].forEach(id => {
-    document.getElementById(id).addEventListener("input", refreshAll);
-    document.getElementById(id).addEventListener("change", refreshAll);
-  });
-  document.querySelectorAll(".tab-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeHorizon = btn.dataset.h;
-      renderHorizonView();
-    });
-  });
-  if (EVENTS.length) activeEventId = EVENTS[EVENTS.length - 1].id;
-  refreshAll();
+function resetFilters(){ $("fSplit").value="all";$("fMinIgn").value="0";$("fHorizon").value="exc_1h";$("fMinPct").value="0";$("fKeyword").value="";["mAsia","mEurope","mAmerica"].forEach(id=>$(id).checked=true);refreshAll(); }
+async function init(){
+  try{
+    const [p,e,w]=await Promise.all([fetch("site_data/prices_all.json").then(r=>{if(!r.ok)throw Error("prices_all.json failed to load");return r.json();}),fetch("site_data/events.json").then(r=>{if(!r.ok)throw Error("events.json failed to load");return r.json();}),fetch("site_data/event_windows.json").then(r=>{if(!r.ok)throw Error("event_windows.json failed to load");return r.json();})]);
+    PRICEDATA=p;EVENTS=e;WINDOWS=w;
+    $("dataStatus").textContent=`${EVENTS.length.toLocaleString()} news events loaded`;
+    ["fSplit","fMinIgn","fHorizon","fMinPct","fKeyword","mAsia","mEurope","mAmerica"].forEach(id=>{ $(id).addEventListener("input",refreshAll);$(id).addEventListener("change",refreshAll); });
+    $("resetFilters").addEventListener("click",resetFilters);
+    document.querySelectorAll(".tab-btn").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));btn.classList.add("active");activeHorizon=btn.dataset.h;renderHorizonView();}));
+    if(EVENTS.length)activeEventId=EVENTS[EVENTS.length-1].id;
+    refreshAll();
+  }catch(err){console.error(err);$("dataStatus").textContent="Data loading error";$("topChart").innerHTML=`<div class="empty">Could not load dashboard data: ${esc(err.message)}. Check that the three JSON files exist in <code>site_data/</code>.</div>`;}
 }
 init();
 </script>
