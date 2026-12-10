@@ -17,7 +17,7 @@
     h1 { margin: 0 0 4px; font-size: 1.35rem; }
     .sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 14px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; align-items: end; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; align-items: end; }
     label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
     select, input[type="text"], input[type="number"] {
       width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
@@ -50,7 +50,7 @@
 <div class="wrap">
   <h1>Brent Crude Oil — 4-Baseline Ignition, % Move Filter & Open Market Sessions</h1>
   <div class="sub">
-    Ignition requires 0→5m spike ≥ N× ALL 4 causal averages (Last 7 candles, 6×7=42, 19×7=133, 49×7=343; today excluded). Post-5m moves are filtered in % from the +5m reference price.
+    Ignition multiple = (0→5m move %) / (causal baseline avg %). Entering <strong>1.25</strong> means +0.25 above average; <strong>3.0</strong> means 3× above all 4 baselines.
   </div>
 
   <!-- 1. ALL-TIME TOP CHART WITH HIGHLIGHTED NEWS & OPEN MARKETS -->
@@ -68,8 +68,8 @@
         </select>
       </div>
       <div>
-        <label for="fMinIgn">Min Ignition (× All 4 Avgs)</label>
-        <input id="fMinIgn" type="number" step="0.25" min="0" value="3.0" />
+        <label for="fMinIgn">Min Ignition Multiple (×, e.g. 1.25 or 3.0)</label>
+        <input id="fMinIgn" type="number" step="0.25" min="0" value="0" />
       </div>
       <div>
         <label for="fHorizon">Post-5m Horizon</label>
@@ -183,8 +183,8 @@ function getFilteredEvents() {
 
   return EVENTS.filter(ev => {
     if (split !== "all" && ev.split !== split) return false;
-    if ((ev.ign_min ?? -1) < minIgn) return false;
-    if ((ev[hKey] ?? -1) < minPct) return false;
+    if (minIgn > 0 && (ev.ign_min == null || ev.ign_min < minIgn)) return false;
+    if (minPct > 0 && (ev[hKey] == null || ev[hKey] < minPct)) return false;
     const mMatch = (okAsia && ev.is_asia) || (okEur && ev.is_europe) || (okAme && ev.is_america);
     if (!mMatch) return false;
     if (kw && !ev.text.toLowerCase().includes(kw) && !ev.channel.toLowerCase().includes(kw)) return false;
@@ -201,22 +201,22 @@ function renderTopChart(filtered) {
     {
       x: bars.map(b => b.t), y: bars.map(b => b.c),
       type: "scatter", mode: "lines", name: "Brent (4h)",
-      line: { color: "#64748b", width: 1.5 }, yaxis: "y"
+      line: { color: "#64748b", width: 1.6 }, yaxis: "y"
     },
     {
       x: other.map(e => e.ts), y: other.map(e => e.p0),
       customdata: other.map(e => e.id),
-      text: other.map(e => `[${e.markets}] ${e.text}`),
-      type: "scatter", mode: "markers", name: `Other News (${other.length})`,
-      opacity: 0.22, marker: { color: "#94a3b8", size: 5 }, yaxis: "y",
+      text: other.map(e => `[${e.markets}] Ign:${e.ign_min ?? "-"}× — ${e.text}`),
+      type: "scatter", mode: "markers", name: `All Other News (${other.length})`,
+      marker: { color: "#38bdf8", size: 6, opacity: 0.65 }, yaxis: "y",
       hovertemplate: "%{x} UTC<br>$%{y:.2f}<br>%{text}<extra></extra>"
     },
     {
       x: filtered.map(e => e.ts), y: filtered.map(e => e.p0),
       customdata: filtered.map(e => e.id),
       text: filtered.map(e => `[${e.markets}] MinIgn:${e.ign_min ?? "-"}× | 1h:${e.exc_1h ?? "-"}% — ${e.text}`),
-      type: "scatter", mode: "markers", name: `Highlighted (${filtered.length})`,
-      marker: { color: "#facc15", size: 10, symbol: "diamond", line: { color: "#0f172a", width: 1 } }, yaxis: "y",
+      type: "scatter", mode: "markers", name: `Filtered / Highlighted (${filtered.length})`,
+      marker: { color: "#facc15", size: 11, symbol: "diamond", line: { color: "#0f172a", width: 1.2 } }, yaxis: "y",
       hovertemplate: "<b>HIGHLIGHTED · %{x} UTC</b><br>$%{y:.2f}<br>%{text}<extra></extra>"
     }
   ];
@@ -385,7 +385,8 @@ function refreshAll() {
   const f = getFilteredEvents();
   document.getElementById("filterStats").innerHTML =
     `<span>Highlighted Matching Events: <strong>${f.length}</strong> / ${EVENTS.length}</span>` +
-    `<span>≥ 3× All-4-Avg Ignitions: <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 3.0).length}</strong></span>`;
+    `<span>≥ 1.25× (+0.25 above avg): <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 1.25).length}</strong></span>` +
+    `<span>≥ 3.0× All-4-Avg Ignitions: <strong>${EVENTS.filter(e => (e.ign_min ?? 0) >= 3.0).length}</strong></span>`;
   if (f.length && !f.some(e => e.id === activeEventId)) activeEventId = f[f.length - 1].id;
   renderTopChart(f);
   renderTable(f);
